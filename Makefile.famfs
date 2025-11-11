@@ -1,0 +1,101 @@
+# Makefile for FamFS Automation Tools
+#
+# This Makefile builds the C helper library and standalone test programs
+# for the FamFS automation toolkit.
+
+CC = gcc
+CFLAGS = -Wall -Wextra -O2
+LDFLAGS = -shared -fPIC
+
+# Targets
+LIB = libfamfs_mmap.so
+TEST = famfs_mmap_test
+
+# Source files
+LIB_SRC = famfs_mmap_helper.c
+TEST_SRC = famfs_mmap_helper.c
+
+# Installation directories
+PREFIX ?= /usr/local
+LIBDIR = $(PREFIX)/lib
+BINDIR = $(PREFIX)/bin
+
+.PHONY: all clean install uninstall test
+
+all: $(LIB) $(TEST)
+
+# Build shared library
+$(LIB): $(LIB_SRC)
+	@echo "Building shared library: $(LIB)"
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+	@echo "✓ Library built successfully"
+
+# Build standalone test program
+$(TEST): $(TEST_SRC)
+	@echo "Building test program: $(TEST)"
+	$(CC) $(CFLAGS) -DFAMFS_MMAP_STANDALONE -o $@ $<
+	@echo "✓ Test program built successfully"
+
+# Install library and scripts
+install: $(LIB)
+	@echo "Installing FamFS automation tools..."
+	install -d $(DESTDIR)$(LIBDIR)
+	install -m 0755 $(LIB) $(DESTDIR)$(LIBDIR)/
+	install -d $(DESTDIR)$(BINDIR)
+	install -m 0755 famfs_automation.py $(DESTDIR)$(BINDIR)/famfs-automation
+	install -m 0755 famfs_mmap_wrapper.py $(DESTDIR)$(BINDIR)/famfs-mmap-wrapper
+	@echo "✓ Installation complete"
+	@echo ""
+	@echo "Installed files:"
+	@echo "  Library: $(LIBDIR)/$(LIB)"
+	@echo "  Scripts: $(BINDIR)/famfs-automation"
+	@echo "           $(BINDIR)/famfs-mmap-wrapper"
+
+# Uninstall
+uninstall:
+	@echo "Uninstalling FamFS automation tools..."
+	rm -f $(DESTDIR)$(LIBDIR)/$(LIB)
+	rm -f $(DESTDIR)$(BINDIR)/famfs-automation
+	rm -f $(DESTDIR)$(BINDIR)/famfs-mmap-wrapper
+	@echo "✓ Uninstallation complete"
+
+# Run basic tests (requires mounted famfs at /mnt/famfs)
+test: $(TEST)
+	@echo "Running basic tests..."
+	@if [ ! -d /mnt/famfs ]; then \
+		echo "Error: /mnt/famfs not found. Please mount a famfs filesystem first."; \
+		exit 1; \
+	fi
+	@echo "Creating test file..."
+	@famfs creat -s 1M /mnt/famfs/test_file.dat || true
+	@echo "Running mmap test..."
+	./$(TEST) /mnt/famfs/test_file.dat
+	@echo "✓ Tests passed"
+
+# Clean build artifacts
+clean:
+	@echo "Cleaning build artifacts..."
+	rm -f $(LIB) $(TEST)
+	rm -f *.o
+	@echo "✓ Clean complete"
+
+# Help target
+help:
+	@echo "FamFS Automation Tools - Makefile"
+	@echo ""
+	@echo "Available targets:"
+	@echo "  all        - Build library and test program (default)"
+	@echo "  $(LIB)     - Build shared library only"
+	@echo "  $(TEST)    - Build test program only"
+	@echo "  install    - Install library and scripts"
+	@echo "  uninstall  - Remove installed files"
+	@echo "  test       - Run basic tests (requires mounted famfs)"
+	@echo "  clean      - Remove build artifacts"
+	@echo "  help       - Show this help message"
+	@echo ""
+	@echo "Usage examples:"
+	@echo "  make                    # Build everything"
+	@echo "  make install            # Install system-wide"
+	@echo "  make PREFIX=~/.local install  # Install to home directory"
+	@echo "  make test               # Run tests"
+	@echo "  make clean              # Clean up"
